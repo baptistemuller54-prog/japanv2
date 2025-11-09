@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hiragana & Katakana Trainer</title>
+<style>
+body { margin:0; font-family:sans-serif; background:#f5f5f5; color:#111; display:flex; flex-direction:column; align-items:center; }
+.header { width:100%; display:flex; flex-wrap:wrap; justify-content:space-between; padding:10px; box-sizing:border-box; }
+button { padding:10px 14px; margin:5px; border:none; border-radius:8px; cursor:pointer; font-weight:600; }
+.kana { font-size:120px; margin:30px 0; }
+.romaji { font-size:24px; margin-bottom:20px; }
+#drawCanvas { border:1px solid #ccc; border-radius:12px; background:#fff; touch-action:none; }
+.dark-mode { background:#111; color:#f5f5f5; }
+.dark-mode #drawCanvas { background:#222; border-color:#555; }
+.btn-toggle { background:#555; color:#fff; }
+.btn-action { background:#111; color:#fff; }
+#quizSection { display:none; flex-direction:column; align-items:center; margin-top:20px; }
+#quizInput { padding:10px; font-size:18px; border-radius:8px; border:1px solid #ccc; margin-bottom:10px; }
+#feedback { font-weight:bold; margin-bottom:10px; }
+</style>
+</head>
+<body>
+<div class="header">
+  <div>
+    <button id="hiraganaBtn" class="btn-action">Hiragana</button>
+    <button id="katakanaBtn" class="btn-action">Katakana</button>
+    <button id="kanjiBtn" class="btn-action">Kanji</button>
+    <button id="reviewBtn" class="btn-action">Révision</button>
+    <button id="quizBtn" class="btn-action">Quiz</button>
+  </div>
+  <button id="modeBtn" class="btn-toggle">🌗 Mode Sombre</button>
+</div>
+<div class="kana" id="kanaChar">あ</div>
+<div class="romaji" id="kanaRomaji">a</div>
+<button id="nextBtn" class="btn-action">Suivant</button>
+<canvas id="drawCanvas" width="300" height="300"></canvas>
+<button id="clearBtn" class="btn-action">Effacer</button>
+<div id="quizSection">
+  <input id="quizInput" type="text" placeholder="Tape le romaji" autocomplete="off">
+  <button id="submitQuiz" class="btn-action">Valider</button>
+  <div id="feedback"></div>
+</div>
+<script>
+const HIRAGANA = [
+  {char:'あ', romaji:'a'},{char:'い', romaji:'i'},{char:'う', romaji:'u'},{char:'え', romaji:'e'},{char:'お', romaji:'o'},
+  {char:'か', romaji:'ka'},{char:'き', romaji:'ki'},{char:'く', romaji:'ku'},{char:'け', romaji:'ke'},{char:'こ', romaji:'ko'},
+  {char:'さ', romaji:'sa'},{char:'し', romaji:'shi'},{char:'す', romaji:'su'},{char:'せ', romaji:'se'},{char:'そ', romaji:'so'},
+  {char:'た', romaji:'ta'},{char:'ち', romaji:'chi'},{char:'つ', romaji:'tsu'},{char:'て', romaji:'te'},{char:'と', romaji:'to'},
+  {char:'な', romaji:'na'},{char:'に', romaji:'ni'},{char:'ぬ', romaji:'nu'},{char:'ね', romaji:'ne'},{char:'の', romaji:'no'},
+  {char:'は', romaji:'ha'},{char:'ひ', romaji:'hi'},{char:'ふ', romaji:'fu'},{char:'へ', romaji:'he'},{char:'ほ', romaji:'ho'},
+  {char:'ま', romaji:'ma'},{char:'み', romaji:'mi'},{char:'む', romaji:'mu'},{char:'め', romaji:'me'},{char:'も', romaji:'mo'},
+  {char:'や', romaji:'ya'},{char:'ゆ', romaji:'yu'},{char:'よ', romaji:'yo'},
+  {char:'ら', romaji:'ra'},{char:'り', romaji:'ri'},{char:'る', romaji:'ru'},{char:'れ', romaji:'re'},{char:'ろ', romaji:'ro'},
+  {char:'わ', romaji:'wa'},{char:'を', romaji:'wo'},{char:'ん', romaji:'n'}
+];
+
+const KATAKANA = [
+  {char:'ア', romaji:'a'},{char:'イ', romaji:'i'},{char:'ウ', romaji:'u'},{char:'エ', romaji:'e'},{char:'オ', romaji:'o'},
+  {char:'カ', romaji:'ka'},{char:'キ', romaji:'ki'},{char:'ク', romaji:'ku'},{char:'ケ', romaji:'ke'},{char:'コ', romaji:'ko'},
+  {char:'サ', romaji:'sa'},{char:'シ', romaji:'shi'},{char:'ス', romaji:'su'},{char:'セ', romaji:'se'},{char:'ソ', romaji:'so'},
+  {char:'タ', romaji:'ta'},{char:'チ', romaji:'chi'},{char:'ツ', romaji:'tsu'},{char:'テ', romaji:'te'},{char:'ト', romaji:'to'},
+  {char:'ナ', romaji:'na'},{char:'ニ', romaji:'ni'},{char:'ヌ', romaji:'nu'},{char:'ネ', romaji:'ne'},{char:'ノ', romaji:'no'},
+  {char:'ハ', romaji:'ha'},{char:'ヒ', romaji:'hi'},{char:'フ', romaji:'fu'},{char:'ヘ', romaji:'he'},{char:'ホ', romaji:'ho'},
+  {char:'マ', romaji:'ma'},{char:'ミ', romaji:'mi'},{char:'ム', romaji:'mu'},{char:'メ', romaji:'me'},{char:'モ', romaji:'mo'},
+  {char:'ヤ', romaji:'ya'},{char:'ユ', romaji:'yu'},{char:'ヨ', romaji:'yo'},
+  {char:'ラ', romaji:'ra'},{char:'リ', romaji:'ri'},{char:'ル', romaji:'ru'},{char:'レ', romaji:'re'},{char:'ロ', romaji:'ro'},
+  {char:'ワ', romaji:'wa'},{char:'ヲ', romaji:'wo'},{char:'ン', romaji:'n'}
+];
+
+const KANJI = [
+  {char:'日', romaji:'nichi'},{char:'月', romaji:'getsu'},{char:'火', romaji:'ka'},{char:'水', romaji:'sui'},
+  {char:'木', romaji:'moku'},{char:'金', romaji:'kin'},{char:'土', romaji:'do'},{char:'人', romaji:'hito'},
+  {char:'山', romaji:'yama'},{char:'川', romaji:'kawa'}
+];
+
+let pool = HIRAGANA;
+let current = pool[0];
+let mode = 'review';
+let type='hiragana';
+
+const kanaChar = document.getElementById('kanaChar');
+const kanaRomaji = document.getElementById('kanaRomaji');
+const nextBtn = document.getElementById('nextBtn');
+const hiraganaBtn = document.getElementById('hiraganaBtn');
+const katakanaBtn = document.getElementById('katakanaBtn');
+const kanjiBtn = document.getElementById('kanjiBtn');
+const modeBtn = document.getElementById('modeBtn');
+const reviewBtn = document.getElementById('reviewBtn');
+const quizBtn = document.getElementById('quizBtn');
+const quizSection = document.getElementById('quizSection');
+const quizInput = document.getElementById('quizInput');
+const submitQuiz = document.getElementById('submitQuiz');
+const feedback = document.getElementById('feedback');
+let darkMode = false;
+
+function setPool(selection){
+  type = selection;
+  if(selection==='hiragana') pool=HIRAGANA;
+  else if(selection==='katakana') pool=KATAKANA;
+  else if(selection==='kanji') pool=KANJI;
+  randomKana();
+}
+
+function randomKana(){
+  let poolToUse = pool; // uniquement le type sélectionné
+  current = poolToUse[Math.floor(Math.random()*poolToUse.length)];
+  kanaChar.textContent = current.char;
+  kanaRomaji.textContent = (mode==='review') ? current.romaji : '';
+  speakKana(current.char);
+  clearCanvas();
+  quizInput.value='';
+  feedback.textContent='';
+}
+
+hiraganaBtn.onclick = ()=>setPool('hiragana');
+katakanaBtn.onclick = ()=>setPool('katakana');
+kanjiBtn.onclick = ()=>setPool('kanji');
+nextBtn.onclick = randomKana;
+modeBtn.onclick = ()=>{
+  darkMode=!darkMode;
+  document.body.className = darkMode?'dark-mode':'';
+};
+reviewBtn.onclick = ()=>{
+  mode='review';
+  quizSection.style.display='none';
+  kanaRomaji.style.display='block';
+  nextBtn.style.display='inline-block';
+  randomKana();
+};
+quizBtn.onclick = ()=>{
+  mode='quiz';
+  quizSection.style.display='flex';
+  kanaRomaji.style.display='none';
+  nextBtn.style.display='none';
+  randomKana();
+};
+
+submitQuiz.onclick = ()=>{
+  const answer = quizInput.value.trim().toLowerCase();
+  if(answer===current.romaji.toLowerCase()) feedback.textContent='✅ Correct!';
+  else feedback.textContent=`❌ Incorrect! La réponse est ${current.romaji}`;
+  setTimeout(randomKana,1500);
+};
+
+function speakKana(k){
+  if(!window.speechSynthesis) return;
+  const utter = new SpeechSynthesisUtterance(k);
+  utter.lang='ja-JP';
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(utter);
+}
+
+// Canvas
+const canvas = document.getElementById('drawCanvas');
+const ctx = canvas.getContext('2d');
+ctx.lineCap='round'; ctx.lineJoin='round'; ctx.lineWidth=15;
+let drawing=false;
+canvas.addEventListener('mousedown',e=>{drawing=true; ctx.beginPath(); ctx.moveTo(e.offsetX,e.offsetY);});
+canvas.addEventListener('mousemove',e=>{if(drawing){ctx.lineTo(e.offsetX,e.offsetY); ctx.stroke();}});
+canvas.addEventListener('mouseup',e=>{drawing=false;});
+canvas.addEventListener('mouseleave',e=>{drawing=false;});
+canvas.addEventListener('touchstart',e=>{drawing=true; const rect=canvas.getBoundingClientRect(); ctx.beginPath(); ctx.moveTo(e.touches[0].clientX-rect.left,e.touches[0].clientY-rect.top); e.preventDefault();});
+canvas.addEventListener('touchmove',e=>{if(drawing){const rect=canvas.getBoundingClientRect(); ctx.lineTo(e.touches[0].clientX-rect.left,e.touches[0].clientY-rect.top); ctx.stroke();} e.preventDefault();});
+canvas.addEventListener('touchend',e=>{drawing=false;e.preventDefault();});
+const clearBtn=document.getElementById('clearBtn');
+function clearCanvas(){ctx.clearRect(0,0,canvas.width,canvas.height);}
+clearBtn.onclick=clearCanvas;
+
+randomKana();
+</script>
+</body>
+</html>
